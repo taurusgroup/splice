@@ -207,7 +207,12 @@ export async function submitExerciseCommand(
   const synchronizerId =
     getSynchronizerIdFromDisclosedContracts(disclosedContracts);
 
-  const prepared = await ledgerClient.postV2InteractiveSubmissionPrepare({
+  const deduplicationPeriod = new DeduplicationPeriod2();
+  deduplicationPeriod.Empty = {};
+
+  const ledgerEnd = await ledgerClient.getV2StateLedgerEnd();
+
+  await ledgerClient.postV2CommandsAsyncSubmit({
     actAs: [partyId],
     readAs: [partyId],
     userId: userId,
@@ -215,43 +220,8 @@ export async function submitExerciseCommand(
     synchronizerId,
     commands: [command],
     disclosedContracts,
-    verboseHashing: true,
     packageIdSelectionPreference: [],
-  });
-
-  const signed = signTransaction(
-    publicKeyPath,
-    privateKeyPath,
-    prepared.preparedTransactionHash!,
-  );
-  const partySignatures: PartySignatures = {
-    signatures: [
-      {
-        party: partyId,
-        signatures: [
-          {
-            signature: signed.signedHash,
-            signedBy: signed.signedBy,
-            format: "SIGNATURE_FORMAT_RAW",
-            signingAlgorithmSpec: "SIGNING_ALGORITHM_SPEC_ED25519",
-          },
-        ],
-      },
-    ],
-  };
-
-  const deduplicationPeriod = new DeduplicationPeriod2();
-  deduplicationPeriod.Empty = {};
-
-  const ledgerEnd = await ledgerClient.getV2StateLedgerEnd();
-
-  await ledgerClient.postV2InteractiveSubmissionExecute({
-    userId,
     submissionId,
-    preparedTransaction: prepared.preparedTransaction!,
-    hashingSchemeVersion: prepared.hashingSchemeVersion!,
-    partySignatures,
-    deduplicationPeriod,
   });
 
   const completionPromise = awaitCompletion(
@@ -507,3 +477,4 @@ export function getNodeIdAndEvent(event: LedgerApiEvent): NodeIdAndEvent {
     throw new Error(`Impossible event type: ${event}`);
   }
 }
+
